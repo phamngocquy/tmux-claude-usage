@@ -2,6 +2,10 @@
 
 Claude account usage and running Claude Code agents in your tmux status bar.
 
+![tmux-claude-usage with catppuccin](assets/claude_usage.png)
+
+*With the catppuccin module: the purple segment between weather and date.*
+
 ```
 5h 65% ↻1h04m · 7d 16% · 󰃭 $187.43 ·  1/20
 ```
