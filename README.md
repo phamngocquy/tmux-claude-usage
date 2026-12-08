@@ -7,14 +7,16 @@ Claude account usage and running Claude Code agents in your tmux status bar.
 *With the catppuccin module: the purple segment between weather and date.*
 
 ```
-5h 65% ↻1h04m · 7d 16% · 󰃭 $187.43 ·  1/20
+5h 65% ↻1h04m · 7d 16% · [calendar] $187.43 · [users] 1/20
 ```
+
+Icons are Nerd Font glyphs, so this page names them in brackets; your terminal shows the real icons, as in the screenshot.
 
 | Segment | Meaning | Source |
 |---------|---------|--------|
 | `5h 65% ↻1h04m` | Share of the 5-hour session limit used, and time until it resets | claude.ai OAuth usage endpoint (what `/usage` shows) |
 | `7d 16%` | Share of the weekly limit used | same |
-| `󰃭 $187.43` | Today's Claude Code usage priced at API list rates — not what a subscription bills | local transcripts in `~/.claude/projects` |
+| `$187.43` | Today's Claude Code usage priced at API list rates — not what a subscription bills | local transcripts in `~/.claude/projects` |
 | ` 1/20` | Claude Code sessions working right now / running in total | `~/.claude/sessions` |
 
 ## Requirements
@@ -63,7 +65,7 @@ run '~/.tmux/plugins/tpm/tpm'
 Style it like any other status text:
 
 ```tmux
-set -g status-right '#[fg=#cba6f7]󰚩 #[fg=default]#{claude_usage} | %H:%M'
+set -g status-right '#[fg=#cba6f7]Claude #[fg=default]#{claude_usage} | %H:%M'
 ```
 
 ### With catppuccin/tmux
@@ -84,7 +86,7 @@ The module reads catppuccin's usual options, so you can override them before sou
 
 | Option | Default |
 |--------|---------|
-| `@catppuccin_claude_usage_icon` | `󰚩 ` |
+| `@catppuccin_claude_usage_icon` | robot, `nf-md-robot` (U+F06A9) |
 | `@catppuccin_claude_usage_color` | `#{E:@thm_mauve}` |
 | `@catppuccin_claude_usage_text` | ` #{l:#{claude_usage}}` |
 
@@ -97,8 +99,8 @@ The module looks for catppuccin in tpm's default location, `~/.tmux/plugins/tmux
 | `@claude-usage-segments` | `plan,cost,agents` | Segments to show, in order |
 | `@claude-usage-plan-interval` | `120` | Seconds between calls to the usage endpoint |
 | `@claude-usage-show-reset` | `on` | Show the 5-hour reset countdown |
-| `@claude-usage-cost-icon` | `󰃭` | Shown before today's cost, e.g. `today` for a text label |
-| `@claude-usage-agents-icon` | `` | Shown before the agent count |
+| `@claude-usage-cost-icon` | calendar, `nf-md-calendar` (U+F00ED) | Shown before today's cost, e.g. `today` for a text label |
+| `@claude-usage-agents-icon` | users, `nf-fa-users` (U+F0C0) | Shown before the agent count |
 
 Example:
 

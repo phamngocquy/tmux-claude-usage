@@ -255,8 +255,8 @@ def main():
     ap.add_argument("--segments", default="plan,cost,agents")
     ap.add_argument("--plan-interval", type=int, default=120)
     ap.add_argument("--show-reset", default="on")
-    ap.add_argument("--agents-icon", default="")
-    ap.add_argument("--cost-icon", default="󰃭")
+    ap.add_argument("--agents-icon", default="\uf0c0")
+    ap.add_argument("--cost-icon", default="\U000f00ed")
     args = ap.parse_args()
 
     out = []
