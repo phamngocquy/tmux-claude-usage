@@ -3,64 +3,119 @@
 Claude account usage and running Claude Code agents in your tmux status bar.
 
 ```
-󰚩 5h 64% ↻1h09m · 7d 16% · today $185.71 ·  1/20
+5h 65% ↻1h04m · 7d 16% · 󰃭 $187.43 ·  1/20
 ```
 
-| Segment  | Meaning | Source |
-|----------|---------|--------|
-| `5h 64% ↻1h09m` | Share of the 5-hour session limit used, and time until it resets | claude.ai OAuth usage endpoint (the one `/usage` shows) |
+| Segment | Meaning | Source |
+|---------|---------|--------|
+| `5h 65% ↻1h04m` | Share of the 5-hour session limit used, and time until it resets | claude.ai OAuth usage endpoint (what `/usage` shows) |
 | `7d 16%` | Share of the weekly limit used | same |
-| `today $185.71` | API-list-price equivalent of today's Claude Code usage (not what a subscription bills) | local transcripts in `~/.claude/projects` |
+| `󰃭 $187.43` | Today's Claude Code usage priced at API list rates — not what a subscription bills | local transcripts in `~/.claude/projects` |
 | ` 1/20` | Claude Code sessions working right now / running in total | `~/.claude/sessions` |
 
 ## Requirements
 
 - tmux 3.0+
 - python3 (standard library only)
-- Claude Code logged in with a claude.ai account for the plan segment
+- Claude Code logged in with a claude.ai account (for the 5h/7d segment)
+- A [Nerd Font](https://www.nerdfonts.com/) for the default icons, or set your own (see [Options](#options))
 
 ## Install
 
-With [tpm](https://github.com/tmux-plugins/tpm):
+### With tpm
 
 ```tmux
-set -g @plugin '<you>/tmux-claude-usage'
-set -ag status-right ' #{claude_usage}'
+set -g @plugin 'phamngocquy/tmux-claude-usage'
 ```
 
-Or from a local checkout, after the line that runs tpm:
+Press `prefix` + `I` to install.
 
-```tmux
-set -ag status-right ' #{claude_usage}'
-run-shell ~/path/to/tmux-claude-usage/claude-usage.tmux
+### Manually
+
+```sh
+git clone https://github.com/phamngocquy/tmux-claude-usage ~/.tmux/plugins/tmux-claude-usage
 ```
 
-The plugin replaces `#{claude_usage}` in `status-left` / `status-right`, so it must run after those options are set.
-
-### catppuccin/tmux
-
-A ready-made status module is included. After catppuccin has loaded:
+Then add this as the **last** line of `~/.tmux.conf`:
 
 ```tmux
-source ~/path/to/tmux-claude-usage/catppuccin/claude_usage.conf
+run-shell ~/.tmux/plugins/tmux-claude-usage/claude-usage.tmux
+```
+
+## Usage
+
+The plugin looks for the placeholder `#{claude_usage}` in `status-left` and `status-right` and swaps in the script. Put the placeholder in **before** the plugin runs, which means before `run '~/.tmux/plugins/tpm/tpm'` or the manual `run-shell` line.
+
+### Plain tmux
+
+```tmux
+set -g status-right '#{claude_usage} | %H:%M'
+
+set -g @plugin 'tmux-plugins/tpm'
+set -g @plugin 'phamngocquy/tmux-claude-usage'
+run '~/.tmux/plugins/tpm/tpm'
+```
+
+Style it like any other status text:
+
+```tmux
+set -g status-right '#[fg=#cba6f7]󰚩 #[fg=default]#{claude_usage} | %H:%M'
+```
+
+### With catppuccin/tmux
+
+The repo includes a [catppuccin/tmux](https://github.com/catppuccin/tmux) v2 status module, so the segment gets the same pill shape as the theme's built-in modules. Catppuccin builds its modules when it loads, so put these lines **after** `run tpm`:
+
+```tmux
+run '~/.tmux/plugins/tpm/tpm'
+
+source ~/.tmux/plugins/tmux-claude-usage/catppuccin/claude_usage.conf
 set -agF status-right "#{E:@catppuccin_status_claude_usage}"
-run-shell ~/path/to/tmux-claude-usage/claude-usage.tmux
+run-shell ~/.tmux/plugins/tmux-claude-usage/claude-usage.tmux
 ```
+
+The last line runs the plugin a second time, which fills in the placeholder the module has just added.
+
+The module reads catppuccin's usual options, so you can override them before sourcing it:
+
+| Option | Default |
+|--------|---------|
+| `@catppuccin_claude_usage_icon` | `󰚩 ` |
+| `@catppuccin_claude_usage_color` | `#{E:@thm_mauve}` |
+| `@catppuccin_claude_usage_text` | ` #{l:#{claude_usage}}` |
+
+The module looks for catppuccin in tpm's default location, `~/.tmux/plugins/tmux`. If you installed it somewhere else, change the `source` path in `catppuccin/claude_usage.conf`.
 
 ## Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `@claude-usage-segments` | `plan,cost,agents` | Which segments to show, in order |
+| `@claude-usage-segments` | `plan,cost,agents` | Segments to show, in order |
 | `@claude-usage-plan-interval` | `120` | Seconds between calls to the usage endpoint |
 | `@claude-usage-show-reset` | `on` | Show the 5-hour reset countdown |
-| `@claude-usage-agents-icon` | `` | Icon before the agent count |
+| `@claude-usage-cost-icon` | `󰃭` | Shown before today's cost, e.g. `today` for a text label |
+| `@claude-usage-agents-icon` | `` | Shown before the agent count |
+
+Example:
+
+```tmux
+set -g @claude-usage-segments 'plan,agents'
+set -g @claude-usage-cost-icon 'today'
+```
 
 ## How it works
 
-- **Plan:** reads the access token from `~/.claude/.credentials.json` and calls the usage endpoint at most once per interval, caching the answer in `~/.cache/tmux-claude-usage/`. The token is sent from Python, so it never appears in a process list. The plugin **never refreshes the token** — rotating it would log Claude Code out — so when the token has expired the plan segment is hidden until Claude Code renews it. The endpoint is undocumented and may change.
-- **Cost:** scans transcripts modified today, deduplicates repeated usage lines per message, and prices tokens per model (input, output, 5m/1h cache writes, cache reads; fast mode doubled). Only new bytes are read on each refresh. Prices live in `PRICES` in `scripts/claude_usage.py`.
-- **Agents:** counts live sessions (pid still running) in `~/.claude/sessions/*.json`, one per session name; a session counts as working when its status is `busy`.
+- **Plan:** reads the access token from `~/.claude/.credentials.json` and calls the usage endpoint at most once per interval, caching the result in `~/.cache/tmux-claude-usage/`. The request is made from Python, so the token never appears in a process list. The plugin **never refreshes the token**, because rotating it would log Claude Code out. If the token has expired, this segment stays hidden until Claude Code renews it. The endpoint is undocumented and may change without notice.
+- **Cost:** scans the transcripts modified today and counts each message once, even though Claude Code logs the same usage on several lines. Tokens are priced per model: input, output, 5-minute and 1-hour cache writes, and cache reads, with fast mode at double rate. Each refresh reads only the bytes added since the last one. Prices are in `PRICES` in `scripts/claude_usage.py`; update them when the published rates change.
+- **Agents:** counts sessions in `~/.claude/sessions/*.json` whose process is still running, one per session name. A session counts as working while its status is `busy`.
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---------|-------|
+| Segment is empty | The placeholder was set after the plugin ran. Move it above the `run` line. |
+| 5h/7d missing | Not logged in to a claude.ai account, the token has expired, or the endpoint is unreachable. Cost and agents still show. |
+| Boxes instead of icons | No Nerd Font in the terminal. Install one or set the icon options. |
 
 ## License
 

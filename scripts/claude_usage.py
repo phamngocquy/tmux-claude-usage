@@ -256,6 +256,7 @@ def main():
     ap.add_argument("--plan-interval", type=int, default=120)
     ap.add_argument("--show-reset", default="on")
     ap.add_argument("--agents-icon", default="")
+    ap.add_argument("--cost-icon", default="󰃭")
     args = ap.parse_args()
 
     out = []
@@ -266,7 +267,7 @@ def main():
                 if plan:
                     out.append(render_plan(plan, args.show_reset == "on"))
             elif seg == "cost":
-                out.append(f"today ${today_cost():.2f}")
+                out.append(f"{args.cost_icon} ${today_cost():.2f}")
             elif seg == "agents":
                 working, total = agents()
                 out.append(f"{args.agents_icon} {working}/{total}")
