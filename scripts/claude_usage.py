@@ -18,6 +18,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tmux-claude-usage"
@@ -100,16 +101,19 @@ def fetch_plan():
 def plan_cached(interval):
     cache = CACHE_DIR / "plan.json"
     cached = read_json(cache, {})
-    age = time.time() - cached.get("fetched_at", 0)
-    if age < interval:
-        return cached.get("plan")
-    try:
-        plan = fetch_plan()
-    except Exception:
-        plan = None
-    if plan:
-        write_atomic(cache, {"fetched_at": time.time(), "plan": plan})
-        return plan
+    now = time.time()
+    age = now - cached.get("fetched_at", 0)
+    last_try = max(cached.get("fetched_at", 0), cached.get("attempted_at", 0))
+    if now - last_try >= interval:
+        try:
+            plan = fetch_plan()
+        except Exception:
+            plan = None
+        if plan:
+            write_atomic(cache, {"fetched_at": now, "attempted_at": now, "plan": plan})
+            return plan
+        # Record the failed attempt so a dead endpoint is retried once per interval, not every refresh.
+        write_atomic(cache, {**cached, "attempted_at": now})
     return cached.get("plan") if age < PLAN_STALE_AFTER else None
 
 
@@ -124,26 +128,35 @@ def until(iso):
     return f"{hours}h{mins:02d}m" if hours < 24 else f"{hours // 24}d{hours % 24}h"
 
 
-def render_plan(plan, show_reset):
+def render_plan(plan, show_reset, thresholds):
     parts = []
     for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
         w = plan.get(key)
         if not w:
             continue
-        text = f"{label} {w['pct']:.0f}%"
+        text = colorize(f"{label} {w['pct']:.0f}%", w["pct"], thresholds)
         if show_reset and key == "five_hour" and until(w.get("resets_at")):
             text += f" ↻{until(w['resets_at'])}"
         parts.append(text)
     return " · ".join(parts)
 
 
+def colorize(text, pct, thresholds):
+    """thresholds: [(min_pct, colour)] highest first; empty colour disables."""
+    for min_pct, colour in thresholds:
+        if colour and pct >= min_pct:
+            return f"#[fg={colour}]{text}#[fg=default]"
+    return text
+
+
 # ---------------------------------------------------------------- cost
 
 
-def today_cost():
+def today_cost(tz):
     """Sum today's cost incrementally: only bytes appended since the last run are read."""
-    midnight = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
-    day = midnight.date().isoformat()
+    now = datetime.now(tz) if tz else datetime.now().astimezone()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day = f"{midnight.date().isoformat()}{midnight.strftime('%z')}"
     state_path = CACHE_DIR / "cost_state.json"
     state = read_json(state_path, {})
     if state.get("day") != day:
@@ -257,7 +270,23 @@ def main():
     ap.add_argument("--show-reset", default="on")
     ap.add_argument("--agents-icon", default="\uf0c0")
     ap.add_argument("--cost-icon", default="\U000f00ed")
+    ap.add_argument("--timezone", default="")
+    ap.add_argument("--warn-threshold", type=float, default=80)
+    ap.add_argument("--warn-color", default="#f9e2af")
+    ap.add_argument("--critical-threshold", type=float, default=95)
+    ap.add_argument("--critical-color", default="#f38ba8")
     args = ap.parse_args()
+
+    tz = None
+    if args.timezone:
+        try:
+            tz = ZoneInfo(args.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            tz = None
+    thresholds = [
+        (args.critical_threshold, args.critical_color),
+        (args.warn_threshold, args.warn_color),
+    ]
 
     out = []
     for seg in (s.strip() for s in args.segments.split(",")):
@@ -265,9 +294,9 @@ def main():
             if seg == "plan":
                 plan = plan_cached(args.plan_interval)
                 if plan:
-                    out.append(render_plan(plan, args.show_reset == "on"))
+                    out.append(render_plan(plan, args.show_reset == "on", thresholds))
             elif seg == "cost":
-                out.append(f"{args.cost_icon} ${today_cost():.2f}")
+                out.append(f"{args.cost_icon} ${today_cost(tz):.2f}")
             elif seg == "agents":
                 working, total = agents()
                 out.append(f"{args.agents_icon} {working}/{total}")

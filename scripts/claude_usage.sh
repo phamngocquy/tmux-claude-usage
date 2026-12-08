@@ -7,9 +7,17 @@ args=(
   --plan-interval "$(get_tmux_option @claude-usage-plan-interval 120)"
   --show-reset "$(get_tmux_option @claude-usage-show-reset on)"
 )
-cost_icon="$(tmux show-option -gqv @claude-usage-cost-icon)"
-agents_icon="$(tmux show-option -gqv @claude-usage-agents-icon)"
-[ -n "$cost_icon" ] && args+=(--cost-icon "$cost_icon")
-[ -n "$agents_icon" ] && args+=(--agents-icon "$agents_icon")
+# Pass optional settings only when set, so the Python defaults apply otherwise.
+for pair in \
+  cost-icon:@claude-usage-cost-icon \
+  agents-icon:@claude-usage-agents-icon \
+  timezone:@claude-usage-timezone \
+  warn-threshold:@claude-usage-warn-threshold \
+  warn-color:@claude-usage-warn-color \
+  critical-threshold:@claude-usage-critical-threshold \
+  critical-color:@claude-usage-critical-color; do
+  value="$(tmux show-option -gqv "${pair#*:}")"
+  [ -n "$value" ] && args+=("--${pair%%:*}" "$value")
+done
 
 exec python3 "$CURRENT_DIR/claude_usage.py" "${args[@]}"

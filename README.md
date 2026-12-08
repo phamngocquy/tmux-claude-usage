@@ -101,17 +101,25 @@ The module looks for catppuccin in tpm's default location, `~/.tmux/plugins/tmux
 | `@claude-usage-show-reset` | `on` | Show the 5-hour reset countdown |
 | `@claude-usage-cost-icon` | calendar, `nf-md-calendar` (U+F00ED) | Shown before today's cost, e.g. `today` for a text label |
 | `@claude-usage-agents-icon` | users, `nf-fa-users` (U+F0C0) | Shown before the agent count |
+| `@claude-usage-timezone` | system timezone | IANA zone that decides when "today" starts, e.g. `Asia/Ho_Chi_Minh` |
+| `@claude-usage-warn-threshold` | `80` | 5h/7d percentage that turns the value the warn colour |
+| `@claude-usage-warn-color` | `#f9e2af` | Warn colour (catppuccin yellow) |
+| `@claude-usage-critical-threshold` | `95` | Percentage that turns the value the critical colour |
+| `@claude-usage-critical-color` | `#f38ba8` | Critical colour (catppuccin red) |
 
 Example:
 
 ```tmux
 set -g @claude-usage-segments 'plan,agents'
 set -g @claude-usage-cost-icon 'today'
+set -g @claude-usage-timezone 'Asia/Ho_Chi_Minh'
 ```
+
+To turn the colours off, set both thresholds above 100.
 
 ## How it works
 
-- **Plan:** reads the access token from `~/.claude/.credentials.json` and calls the usage endpoint at most once per interval, caching the result in `~/.cache/tmux-claude-usage/`. The request is made from Python, so the token never appears in a process list. The plugin **never refreshes the token**, because rotating it would log Claude Code out. If the token has expired, this segment stays hidden until Claude Code renews it. The endpoint is undocumented and may change without notice.
+- **Plan:** reads the access token from `~/.claude/.credentials.json` and calls the usage endpoint at most once per interval (failed calls included, so a dead endpoint is not hammered), caching the result in `~/.cache/tmux-claude-usage/`. The request is made from Python, so the token never appears in a process list. The plugin **never refreshes the token**, because rotating it would log Claude Code out. If the token has expired, this segment stays hidden until Claude Code renews it. The endpoint is undocumented and may change without notice.
 - **Cost:** scans the transcripts modified today and counts each message once, even though Claude Code logs the same usage on several lines. Tokens are priced per model: input, output, 5-minute and 1-hour cache writes, and cache reads, with fast mode at double rate. Each refresh reads only the bytes added since the last one. Prices are in `PRICES` in `scripts/claude_usage.py`; update them when the published rates change.
 - **Agents:** counts sessions in `~/.claude/sessions/*.json` whose process is still running, one per session name. A session counts as working while its status is `busy`.
 
