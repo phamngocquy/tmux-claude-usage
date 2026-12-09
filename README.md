@@ -7,7 +7,7 @@ Claude account usage and running Claude Code agents in your tmux status bar.
 *With the catppuccin module: the purple segment between weather and date.*
 
 ```
-[pie] 5h 65% 1h04m  7d 16%  [calendar] $187.43  [running] 1/20
+[pie] 5h 65% 1h04m  7d 16%  [running] 1/20
 ```
 
 Only the 5-hour usage and the working-agent count are drawn at full brightness. The reset countdown, the 7-day usage and the session total are dimmed, and the 7-day usage lights up in the warn or critical colour once it crosses a threshold.
@@ -18,8 +18,8 @@ Icons are Nerd Font glyphs, so this page names them in brackets; your terminal s
 |---------|---------|--------|
 | `5h 65% 1h04m` | Share of the 5-hour session limit used, and time until it resets. The pie icon (`nf-md-circle_slice_1`–`8`) fills in eighths as usage grows | claude.ai OAuth usage endpoint (what `/usage` shows) |
 | `7d 16%` | Share of the weekly limit used | same |
-| `$187.43` | Today's Claude Code usage priced at API list rates — not what a subscription bills | local transcripts in `~/.claude/projects` |
 | `1/20` | Claude Code sessions working right now / running in total. The icon is a running figure while any agent works and a sleep icon when none do | `~/.claude/sessions` |
+| `$187.43` | *Off by default.* Today's Claude Code usage priced at API list rates — not what a subscription bills. Turn it on with `set -g @claude-usage-segments 'plan,cost,agents'` | local transcripts in `~/.claude/projects` |
 
 ## Requirements
 
@@ -98,7 +98,7 @@ The module looks for catppuccin in tpm's default location, `~/.tmux/plugins/tmux
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `@claude-usage-segments` | `plan,cost,agents` | Segments to show, in order |
+| `@claude-usage-segments` | `plan,agents` | Segments to show, in order: `plan`, `cost`, `agents` |
 | `@claude-usage-plan-interval` | `120` | Seconds between calls to the usage endpoint |
 | `@claude-usage-show-reset` | `on` | Show the 5-hour reset countdown |
 | `@claude-usage-cost-icon` | calendar, `nf-md-calendar` (U+F00ED) | Shown before today's cost, e.g. `today` for a text label |
@@ -113,7 +113,7 @@ The module looks for catppuccin in tpm's default location, `~/.tmux/plugins/tmux
 Example:
 
 ```tmux
-set -g @claude-usage-segments 'plan,agents'
+set -g @claude-usage-segments 'plan,cost,agents'
 set -g @claude-usage-cost-icon 'today'
 set -g @claude-usage-timezone 'Asia/Ho_Chi_Minh'
 ```

@@ -3,7 +3,7 @@ CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$CURRENT_DIR/helpers.sh"
 
 args=(
-  --segments "$(get_tmux_option @claude-usage-segments 'plan,cost,agents')"
+  --segments "$(get_tmux_option @claude-usage-segments 'plan,agents')"
   --plan-interval "$(get_tmux_option @claude-usage-plan-interval 120)"
   --show-reset "$(get_tmux_option @claude-usage-show-reset on)"
 )

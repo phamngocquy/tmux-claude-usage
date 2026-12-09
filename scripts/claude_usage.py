@@ -286,7 +286,7 @@ def pid_alive(pid):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--segments", default="plan,cost,agents")
+    ap.add_argument("--segments", default="plan,agents")
     ap.add_argument("--plan-interval", type=int, default=120)
     ap.add_argument("--show-reset", default="on")
     ap.add_argument("--agents-icon", default="\U000f046e")
