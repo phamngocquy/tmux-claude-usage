@@ -9,16 +9,16 @@ Claude account usage and running Claude Code agents in your tmux status bar.
 *With the catppuccin module: the purple segment between weather and date.*
 
 ```
-[pie] 5h 65% 1h04m  7d 62%  [running] 1/20
+◔ 5h 65% 1h04m  7d 62%  🏃 1/20
 ```
+
+The real icons are Nerd Font glyphs, which GitHub cannot display, so `◔` and `🏃` stand in for them here.
 
 Only the 5-hour usage and the working-agent count are drawn at full brightness. The reset countdown, the 7-day usage and the session total are dimmed. The 7-day usage stays hidden below 50% and lights up in the warn or critical colour once it crosses a threshold.
 
 Click the segment to open a popup with the full picture: both limits with their reset times, today's API-equivalent cost, and every open session with whether it is working. Press `q` to close it.
 
 ![Details popup](assets/claude_usage_popup.png)
-
-Icons are Nerd Font glyphs, so this page names them in brackets; your terminal shows the real icons, as in the screenshot.
 
 | Segment | Meaning | Source |
 |---------|---------|--------|
