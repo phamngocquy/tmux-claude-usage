@@ -11,6 +11,7 @@ args=(
 for pair in \
   cost-icon:@claude-usage-cost-icon \
   agents-icon:@claude-usage-agents-icon \
+  agents-idle-icon:@claude-usage-agents-idle-icon \
   timezone:@claude-usage-timezone \
   warn-threshold:@claude-usage-warn-threshold \
   warn-color:@claude-usage-warn-color \

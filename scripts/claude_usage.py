@@ -12,6 +12,7 @@ Claude Code out, so an expired token just drops the plan segment.
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -24,6 +25,7 @@ CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tmux-claude-usage"
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 PLAN_STALE_AFTER = 30 * 60
+GAP = "  "
 
 # $/MTok: (input, output, cache_read). Cache writes are 1.25x input (5m) or 2x (1h).
 # Longest prefix wins, so specific ids precede family fallbacks.
@@ -125,7 +127,16 @@ def until(iso):
     if secs <= 0:
         return ""
     hours, mins = divmod(secs // 60, 60)
+    if hours == 0:
+        return f"{mins}m"
     return f"{hours}h{mins:02d}m" if hours < 24 else f"{hours // 24}d{hours % 24}h"
+
+
+def pie(pct):
+    """Nerd Font circle filled in eighths: md-checkbox_blank_circle_outline, then md-circle_slice_1..8."""
+    if pct <= 0:
+        return "\U000f0130"
+    return chr(0xF0A9D + min(8, math.ceil(pct / 12.5)))
 
 
 def render_plan(plan, show_reset, thresholds):
@@ -134,19 +145,29 @@ def render_plan(plan, show_reset, thresholds):
         w = plan.get(key)
         if not w:
             continue
-        text = colorize(f"{label} {w['pct']:.0f}%", w["pct"], thresholds)
-        if show_reset and key == "five_hour" and until(w.get("resets_at")):
-            text += f" ↻{until(w['resets_at'])}"
+        # Fixed-width percentage keeps the modules to the right from shifting.
+        text = f"{label} {w['pct']:>2.0f}%"
+        if key == "five_hour":
+            text = f"{pie(w['pct'])} {text}"
+            text = colorize(text, w["pct"], thresholds) or text
+            if show_reset and until(w.get("resets_at")):
+                text += " " + dim(until(w["resets_at"]))
+        else:
+            text = colorize(text, w["pct"], thresholds) or dim(text)
         parts.append(text)
-    return " · ".join(parts)
+    return GAP.join(parts)
 
 
 def colorize(text, pct, thresholds):
-    """thresholds: [(min_pct, colour)] highest first; empty colour disables."""
+    """thresholds: [(min_pct, colour)] highest first; empty colour disables. None when below all."""
     for min_pct, colour in thresholds:
         if colour and pct >= min_pct:
             return f"#[fg={colour}]{text}#[fg=default]"
-    return text
+    return None
+
+
+def dim(text):
+    return f"#[dim]{text}#[nodim]"
 
 
 # ---------------------------------------------------------------- cost
@@ -268,7 +289,8 @@ def main():
     ap.add_argument("--segments", default="plan,cost,agents")
     ap.add_argument("--plan-interval", type=int, default=120)
     ap.add_argument("--show-reset", default="on")
-    ap.add_argument("--agents-icon", default="\uf0c0")
+    ap.add_argument("--agents-icon", default="\U000f046e")
+    ap.add_argument("--agents-idle-icon", default="\U000f04b2")
     ap.add_argument("--cost-icon", default="\U000f00ed")
     ap.add_argument("--timezone", default="")
     ap.add_argument("--warn-threshold", type=float, default=80)
@@ -299,10 +321,13 @@ def main():
                 out.append(f"{args.cost_icon} ${today_cost(tz):.2f}")
             elif seg == "agents":
                 working, total = agents()
-                out.append(f"{args.agents_icon} {working}/{total}")
+                if working:
+                    out.append(f"{args.agents_icon} {working}{dim(f'/{total}')}")
+                else:
+                    out.append(dim(f"{args.agents_idle_icon} 0/{total}"))
         except Exception:
             continue
-    print(" · ".join(s for s in out if s))
+    print(GAP.join(s for s in out if s))
 
 
 if __name__ == "__main__":

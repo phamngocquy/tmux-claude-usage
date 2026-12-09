@@ -7,17 +7,19 @@ Claude account usage and running Claude Code agents in your tmux status bar.
 *With the catppuccin module: the purple segment between weather and date.*
 
 ```
-5h 65% ↻1h04m · 7d 16% · [calendar] $187.43 · [users] 1/20
+[pie] 5h 65% 1h04m  7d 16%  [calendar] $187.43  [running] 1/20
 ```
+
+Only the 5-hour usage and the working-agent count are drawn at full brightness. The reset countdown, the 7-day usage and the session total are dimmed, and the 7-day usage lights up in the warn or critical colour once it crosses a threshold.
 
 Icons are Nerd Font glyphs, so this page names them in brackets; your terminal shows the real icons, as in the screenshot.
 
 | Segment | Meaning | Source |
 |---------|---------|--------|
-| `5h 65% ↻1h04m` | Share of the 5-hour session limit used, and time until it resets | claude.ai OAuth usage endpoint (what `/usage` shows) |
+| `5h 65% 1h04m` | Share of the 5-hour session limit used, and time until it resets. The pie icon (`nf-md-circle_slice_1`–`8`) fills in eighths as usage grows | claude.ai OAuth usage endpoint (what `/usage` shows) |
 | `7d 16%` | Share of the weekly limit used | same |
 | `$187.43` | Today's Claude Code usage priced at API list rates — not what a subscription bills | local transcripts in `~/.claude/projects` |
-| ` 1/20` | Claude Code sessions working right now / running in total | `~/.claude/sessions` |
+| `1/20` | Claude Code sessions working right now / running in total. The icon is a running figure while any agent works and a sleep icon when none do | `~/.claude/sessions` |
 
 ## Requirements
 
@@ -100,7 +102,8 @@ The module looks for catppuccin in tpm's default location, `~/.tmux/plugins/tmux
 | `@claude-usage-plan-interval` | `120` | Seconds between calls to the usage endpoint |
 | `@claude-usage-show-reset` | `on` | Show the 5-hour reset countdown |
 | `@claude-usage-cost-icon` | calendar, `nf-md-calendar` (U+F00ED) | Shown before today's cost, e.g. `today` for a text label |
-| `@claude-usage-agents-icon` | users, `nf-fa-users` (U+F0C0) | Shown before the agent count |
+| `@claude-usage-agents-icon` | running figure, `nf-md-run_fast` (U+F046E) | Shown before the agent count while at least one agent is working |
+| `@claude-usage-agents-idle-icon` | sleep, `nf-md-sleep` (U+F04B2) | Shown instead when no agent is working; the whole count is then dimmed |
 | `@claude-usage-timezone` | system timezone | IANA zone that decides when "today" starts, e.g. `Asia/Ho_Chi_Minh` |
 | `@claude-usage-warn-threshold` | `80` | 5h/7d percentage that turns the value the warn colour |
 | `@claude-usage-warn-color` | `#f9e2af` | Warn colour (catppuccin yellow) |
