@@ -139,7 +139,7 @@ def pie(pct):
     return chr(0xF0A9D + min(8, math.ceil(pct / 12.5)))
 
 
-def render_plan(plan, show_reset, thresholds):
+def render_plan(plan, show_reset, thresholds, seven_day_min=0):
     parts = []
     for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
         w = plan.get(key)
@@ -153,7 +153,10 @@ def render_plan(plan, show_reset, thresholds):
             if show_reset and until(w.get("resets_at")):
                 text += " " + dim(until(w["resets_at"]))
         else:
-            text = colorize(text, w["pct"], thresholds) or dim(text)
+            coloured = colorize(text, w["pct"], thresholds)
+            if not coloured and w["pct"] < seven_day_min:
+                continue
+            text = coloured or dim(text)
         parts.append(text)
     return GAP.join(parts)
 
@@ -256,20 +259,26 @@ def line_cost(raw, cutoff, seen):
 # ---------------------------------------------------------------- agents
 
 
-def agents():
-    """Return (working, total) over live Claude Code sessions, one per session name."""
-    status_by_name = {}
+def sessions():
+    """Map each live Claude Code session name to whether it is working, one entry per name."""
+    busy_by_name = {}
     for path in (CLAUDE_DIR / "sessions").glob("*.json"):
         info = read_json(path, None)
-        if not info or not pid_alive(info.get("pid")):
+        if not info or not pid_alive(info.get("pid"), info.get("procStart")):
             continue
         name = info.get("name") or info.get("sessionId") or path.stem
         busy = info.get("status") == "busy"
-        status_by_name[name] = status_by_name.get(name, False) or busy
-    return sum(status_by_name.values()), len(status_by_name)
+        busy_by_name[name] = busy_by_name.get(name, False) or busy
+    return busy_by_name
 
 
-def pid_alive(pid):
+def agents():
+    """Return (working, total) over live Claude Code sessions."""
+    busy_by_name = sessions()
+    return sum(busy_by_name.values()), len(busy_by_name)
+
+
+def pid_alive(pid, proc_start=None):
     if not isinstance(pid, int):
         return False
     try:
@@ -277,8 +286,49 @@ def pid_alive(pid):
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True
+        pass
+    # A dead session's pid may since have been reused by an unrelated process.
+    if proc_start is not None:
+        started = proc_start_time(pid)
+        if started is not None and started != str(proc_start):
+            return False
     return True
+
+
+def proc_start_time(pid):
+    """Process start time in clock ticks since boot (field 22 of /proc/<pid>/stat); None without /proc."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return None
+    # The command name can contain spaces, so count fields after its closing parenthesis.
+    return stat.rsplit(")", 1)[1].split()[19]
+
+
+# ---------------------------------------------------------------- details popup
+
+
+def details(plan, cost, busy_by_name):
+    bold, dimmed, green, reset = "\033[1m", "\033[2m", "\033[32m", "\033[0m"
+    lines = [f"{bold}Plan{reset}"]
+    if plan:
+        for key, label in (("five_hour", "5-hour"), ("seven_day", "7-day")):
+            w = plan.get(key)
+            if w:
+                left = until(w.get("resets_at"))
+                value = f"{w['pct']:.0f}%"
+                lines.append(f"  {label:<8}{value:>8}   {dimmed}{'resets in ' + left if left else ''}{reset}")
+    else:
+        lines.append(f"  {dimmed}unavailable (not logged in, token expired or endpoint down){reset}")
+    if cost is not None:
+        value = f"${cost:.2f}"
+        lines.append(f"  {'Today':<8}{value:>8}   {dimmed}API list prices, not your bill{reset}")
+
+    working = sum(busy_by_name.values())
+    lines += ["", f"{bold}Sessions{reset}  {working} working / {len(busy_by_name)} open"]
+    for name, busy in sorted(busy_by_name.items(), key=lambda item: (not item[1], item[0])):
+        lines.append(f"  {green}● {name}{reset}" if busy else f"  {dimmed}○ {name}{reset}")
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- main
@@ -297,6 +347,9 @@ def main():
     ap.add_argument("--warn-color", default="#f9e2af")
     ap.add_argument("--critical-threshold", type=float, default=95)
     ap.add_argument("--critical-color", default="#f38ba8")
+    ap.add_argument("--seven-day-min", type=float, default=50)
+    ap.add_argument("--details", action="store_true", help="print the multi-line report shown in the popup")
+    ap.add_argument("--click-range", action="store_true", help="mark the output as a clickable range (tmux 3.4+)")
     args = ap.parse_args()
 
     tz = None
@@ -310,13 +363,21 @@ def main():
         (args.warn_threshold, args.warn_color),
     ]
 
+    if args.details:
+        try:
+            cost = today_cost(tz)
+        except Exception:
+            cost = None
+        print(details(plan_cached(args.plan_interval), cost, sessions()))
+        return
+
     out = []
     for seg in (s.strip() for s in args.segments.split(",")):
         try:
             if seg == "plan":
                 plan = plan_cached(args.plan_interval)
                 if plan:
-                    out.append(render_plan(plan, args.show_reset == "on", thresholds))
+                    out.append(render_plan(plan, args.show_reset == "on", thresholds, args.seven_day_min))
             elif seg == "cost":
                 out.append(f"{args.cost_icon} ${today_cost(tz):.2f}")
             elif seg == "agents":
@@ -327,7 +388,11 @@ def main():
                     out.append(dim(f"{args.agents_idle_icon} 0/{total}"))
         except Exception:
             continue
-    print(GAP.join(s for s in out if s))
+    text = GAP.join(s for s in out if s)
+    if text and args.click_range:
+        # Lets the MouseDown1Status binding route a click on this text to the details popup.
+        text = f"#[range=user|claude_usage]{text}#[norange]"
+    print(text)
 
 
 if __name__ == "__main__":

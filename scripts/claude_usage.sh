@@ -16,9 +16,11 @@ for pair in \
   warn-threshold:@claude-usage-warn-threshold \
   warn-color:@claude-usage-warn-color \
   critical-threshold:@claude-usage-critical-threshold \
-  critical-color:@claude-usage-critical-color; do
+  critical-color:@claude-usage-critical-color \
+  seven-day-min:@claude-usage-7d-min; do
   value="$(tmux show-option -gqv "${pair#*:}")"
   [ -n "$value" ] && args+=("--${pair%%:*}" "$value")
 done
+[ "$(tmux show-option -gqv @claude-usage-popup-installed)" = 1 ] && args+=(--click-range)
 
-exec python3 "$CURRENT_DIR/claude_usage.py" "${args[@]}"
+exec python3 "$CURRENT_DIR/claude_usage.py" "${args[@]}" "$@"
