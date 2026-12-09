@@ -9,26 +9,28 @@ Claude account usage and running Claude Code agents in your tmux status bar.
 *With the catppuccin module: the purple segment between weather and date.*
 
 ```
-[pie] 5h 65% 1h04m  7d 16%  [running] 1/20
+[pie] 5h 65% 1h04m  7d 62%  [running] 1/20
 ```
 
 Only the 5-hour usage and the working-agent count are drawn at full brightness. The reset countdown, the 7-day usage and the session total are dimmed. The 7-day usage stays hidden below 50% and lights up in the warn or critical colour once it crosses a threshold.
 
 Click the segment to open a popup with the full picture: both limits with their reset times, today's API-equivalent cost, and every open session with whether it is working. Press `q` to close it.
 
+![Details popup](assets/claude_usage_popup.png)
+
 Icons are Nerd Font glyphs, so this page names them in brackets; your terminal shows the real icons, as in the screenshot.
 
 | Segment | Meaning | Source |
 |---------|---------|--------|
 | `5h 65% 1h04m` | Share of the 5-hour session limit used, and time until it resets. The pie icon (`nf-md-circle_slice_1`–`8`) fills in eighths as usage grows | claude.ai OAuth usage endpoint (what `/usage` shows) |
-| `7d 16%` | Share of the weekly limit used, shown from 50% (see `@claude-usage-7d-min`) | same |
+| `7d 62%` | Share of the weekly limit used, shown from 50% (see `@claude-usage-7d-min`) | same |
 | `1/20` | Claude Code sessions working right now / running in total. The icon is a running figure while any agent works and a sleep icon when none do | `~/.claude/sessions` |
 | `$187.43` | *Off by default.* Today's Claude Code usage priced at API list rates — not what a subscription bills. Turn it on with `set -g @claude-usage-segments 'plan,cost,agents'` | local transcripts in `~/.claude/projects` |
 
 ## Requirements
 
 - tmux 3.0+ (3.4+ for the click popup)
-- python3.9+ (standard library only)
+- python3, tested on 3.12 (standard library only)
 - Claude Code logged in with a claude.ai account (for the 5h/7d segment)
 - A [Nerd Font](https://www.nerdfonts.com/) for the default icons, or set your own (see [Options](#options))
 
